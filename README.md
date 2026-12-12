@@ -4,7 +4,9 @@ Multi-user chatroom implementing RDT 3.0, coded in C.
 
 Programming assignment of HKUST course COMP4621 (Computer and Communication Networks). 
 
-Supports one TCP server, multiple TCP clients, and UDP peer-to-peer messaging. 
+Supports one TCP server, multiple TCP clients, and UDP peer-to-peer group chat or private messaging. 
+
+![Screenshot of GUI version chatroom running, both server-side and client-side](gui_screenshot.png)
 
 ## Overview
 
@@ -17,4 +19,4 @@ Other features include registration and login, user directory lookup, and offlin
 
 
 
-Please see [PA report_20956530.tex](https://github.com/boscotcw/chatroom-RDT-3.0/blob/main/PA%20report_20956530.tex) for more details.
+Please see [Project report.pdf](Project%20report.pdf) for more details.

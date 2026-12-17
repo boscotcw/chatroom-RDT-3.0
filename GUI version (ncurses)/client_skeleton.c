@@ -84,32 +84,6 @@ static void ui_print_message(const char *msg)
     pthread_mutex_unlock(&msg_queue.lock);
 }
 
-static void ui_init_ncurses(void)
-{
-    initscr();
-    cbreak();
-    noecho();
-    nodelay(stdscr, TRUE);
-    getmaxyx(stdscr, max_y, max_x);
-
-    /* Create three windows: friends (left), messages (main), input (bottom) */
-    win_friends = newwin(max_y - 3, 25, 0, 0);
-    win_messages = newwin(max_y - 3, max_x - 25, 0, 25);
-    win_input = newwin(3, max_x, max_y - 3, 0);
-
-    box(win_friends, 0, 0);
-    box(win_messages, 0, 0);
-    box(win_input, 0, 0);
-
-    waddstr(win_friends, "=== Online Friends ===\n");
-    waddstr(win_messages, "=== Messages ===\n");
-    waddstr(win_input, "Input: ");
-
-    wrefresh(win_friends);
-    wrefresh(win_messages);
-    wrefresh(win_input);
-}
-
 static void ui_cleanup_ncurses(void)
 {
     if (win_friends) delwin(win_friends);
@@ -122,8 +96,8 @@ static void ui_draw_messages(void)
 {
     wclear(win_messages);
     box(win_messages, 0, 0);
-    waddstr(win_messages, "=== Messages ===\n");
-
+    mvwaddstr(win_messages, 0, 2, "=== Messages ===");
+    
     pthread_mutex_lock(&msg_queue.lock);
     int idx = msg_queue.tail;
     int row = 2;
@@ -140,7 +114,7 @@ static void ui_draw_friends(void)
 {
     wclear(win_friends);
     box(win_friends, 0, 0);
-    mvwaddstr(win_friends, 0, 1, "=== Online ===");
+    mvwaddstr(win_friends, 0, 2, "=== Online ===");
 
     pthread_mutex_lock(&peer_cache_lock);
     int row = 2;
@@ -152,6 +126,33 @@ static void ui_draw_friends(void)
     pthread_mutex_unlock(&peer_cache_lock);
 
     wrefresh(win_friends);
+}
+
+static void ui_draw_input(void)
+{
+    wclear(win_input);
+    box(win_input, 0, 0);
+    mvwaddstr(win_input, 0, 2, "Input: ");
+    wmove(win_input, 1, 2);
+    wrefresh(win_input);
+}
+
+static void ui_init_ncurses(void)
+{
+    initscr();
+    cbreak();
+    noecho();
+    nodelay(stdscr, TRUE);
+    getmaxyx(stdscr, max_y, max_x);
+
+    /* Create three windows: friends (left), messages (main), input (bottom) */
+    win_friends = newwin(max_y - 3, 25, 0, 0);
+    win_messages = newwin(max_y - 3, max_x - 25, 0, 25);
+    win_input = newwin(3, max_x, max_y - 3, 0);
+
+    ui_draw_friends();
+    ui_draw_messages();
+    ui_draw_input();
 }
 
 static void ui_refresh_if_needed(void)
@@ -711,6 +712,7 @@ int main()
         buffer[nbytes] = '\0';
     }
     printf("%s", buffer);
+    bzero(buffer, sizeof(buffer));
     printf("Your P2P listener is on 127.0.0.1:%d\n", peer_listen_port);
     fflush(stdout);
 
@@ -729,6 +731,7 @@ int main()
     /**********************************************************/
     ui_init_ncurses();
     ui_print_message("Chat room connected. Commands: DIR, #user: msg, or broadcast");
+    ui_draw_messages();
 
     for (;;) {
         int ch = wgetch(win_input);
@@ -748,10 +751,7 @@ int main()
             /* Process the command in buffer */
             if (strlen(buffer) == 0) {
                 /* Empty line, just redraw */
-                wmove(win_input, 1, 7);
-                wclrtoeol(win_input);
-                waddstr(win_input, "Input: ");
-                wrefresh(win_input);
+                ui_draw_input();
                 continue;
             }
 
@@ -785,20 +785,23 @@ int main()
                     perror("send broadcast");
                 }
             }
-
+            
             /* Clear input buffer and redraw input pane */
             bzero(buffer, sizeof(buffer));
-            wclear(win_input);
-            box(win_input, 0, 0);
-            waddstr(win_input, "Input: ");
-            wrefresh(win_input);
+            ui_draw_messages();     // for instant feedback of sent message
+            ui_draw_input();
             n = 0;
+
         } else if (ch == KEY_BACKSPACE || ch == 127) {
             /* Handle backspace */
             if (n > 0) {
                 buffer[--n] = '\0';
-                wmove(win_input, 1, 7 + n);
+                wmove(win_input, 1, 2 + n);
                 wdelch(win_input);
+            }
+            else {
+                beep();  // No more characters to delete
+                ui_draw_input();
             }
         } else if (ch >= 32 && ch < 127 && n < MAX - 1) {
             /* Regular character */
